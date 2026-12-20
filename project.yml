@@ -13,9 +13,12 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Charm
+      - path: .
+        includes:
+          - "*.swift"
+          - LaunchScreen.storyboard
     info:
-      path: Support/Info.plist
+      path: Info.plist
       properties:
         CFBundleDisplayName: Charm
         UILaunchStoryboardName: LaunchScreen
