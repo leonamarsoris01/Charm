@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Charm</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#121729;color:#fff;font-family:-apple-system,Helvetica,Arial,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+#app{position:absolute;top:0;left:0;right:0;bottom:0;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;padding-top:20px}
+#stage{-webkit-flex:1;flex:1;position:relative;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;min-height:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#face{position:relative;width:58vw;height:58vw;max-width:240px;max-height:240px;-webkit-animation:breath 3.6s ease-in-out infinite alternate;animation:breath 3.6s ease-in-out infinite alternate}
+#shell{position:absolute;top:0;left:0;right:0;bottom:0}
+#ring{position:absolute;top:0;left:0;right:0;bottom:0;border-radius:50%;border:4px solid #fff;opacity:0}
+#body{position:absolute;top:0;left:0;right:0;bottom:0;border-radius:50%;background:#5a9eff;-webkit-transition:background .3s;transition:background .3s}
+#eyes{position:absolute;top:0;left:0;right:0;bottom:0}
+.eye{position:absolute;top:34%;width:13%;height:20%;background:#121729;border-radius:50%;-webkit-transition:-webkit-transform .08s;transition:transform .08s}
+#eL{left:30%}
+#eR{left:57%}
+#eyes.blink .eye{-webkit-transform:scaleY(.1);transform:scaleY(.1)}
+#mouth{position:absolute;left:35%;top:64%;width:30%;height:9%;border-bottom:5px solid #121729;border-radius:0 0 60% 60%/0 0 100% 100%;-webkit-transform-origin:50% 0;transform-origin:50% 0}
+#face.listening #body{background:#4dcc8c}
+#face.thinking #body{background:#9e80f2}
+#face.speaking #body{background:#ffa64d}
+#face.listening #ring{-webkit-animation:pulse 1s infinite;animation:pulse 1s infinite}
+#face.thinking #eyes{-webkit-animation:look .6s ease-in-out infinite alternate;animation:look .6s ease-in-out infinite alternate}
+#face.speaking #mouth{background:#121729;border-bottom:0;height:11%;-webkit-animation:talk .18s infinite alternate;animation:talk .18s infinite alternate}
+#shell.bounce{-webkit-animation:bounce .5s;animation:bounce .5s}
+@-webkit-keyframes breath{from{-webkit-transform:scale(1)}to{-webkit-transform:scale(1.03)}}
+@keyframes breath{from{transform:scale(1)}to{transform:scale(1.03)}}
+@-webkit-keyframes pulse{from{-webkit-transform:scale(1);opacity:.8}to{-webkit-transform:scale(1.2);opacity:0}}
+@keyframes pulse{from{transform:scale(1);opacity:.8}to{transform:scale(1.2);opacity:0}}
+@-webkit-keyframes look{from{-webkit-transform:translateX(-6%)}to{-webkit-transform:translateX(6%)}}
+@keyframes look{from{transform:translateX(-6%)}to{transform:translateX(6%)}}
+@-webkit-keyframes talk{from{-webkit-transform:scaleY(.35)}to{-webkit-transform:scaleY(1)}}
+@keyframes talk{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+@-webkit-keyframes bounce{0%{-webkit-transform:scale(.88)}50%{-webkit-transform:scale(1.06)}100%{-webkit-transform:scale(1)}}
+@keyframes bounce{0%{transform:scale(.88)}50%{transform:scale(1.06)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){#face,#face *{-webkit-animation:none!important;animation:none!important}}
+#reply{height:21%;min-height:96px;padding:6px 20px;overflow:auto;-webkit-overflow-scrolling:touch;text-align:center;font-size:18px;line-height:1.4}
+#bar{display:-webkit-flex;display:flex;padding:8px 12px 14px}
+#msg{-webkit-flex:1;flex:1;min-width:0;font-size:17px;padding:12px 14px;border:0;border-radius:14px;background:#1f2742;color:#fff;-webkit-appearance:none}
+#msg::-webkit-input-placeholder{color:#8a93b0}
+#go{margin-left:8px;padding:0 18px;font-size:17px;font-weight:bold;border:0;border-radius:14px;background:#4073f2;color:#fff;-webkit-appearance:none}
+#go:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <div id="face">
+      <div id="shell">
+        <div id="ring"></div>
+        <div id="body"></div>
+        <div id="eyes"><div class="eye" id="eL"></div><div class="eye" id="eR"></div></div>
+        <div id="mouth"></div>
+      </div>
+    </div>
+  </div>
+  <div id="reply"></div>
+  <form id="f" action="#">
+    <div id="bar">
+      <input id="msg" type="text" placeholder="Escribe o dicta con el micrófono del teclado" autocomplete="off" autocorrect="off">
+      <button id="go" type="submit">Enviar</button>
+    </div>
+  </form>
+</div>
+<script>
+(function () {
+  var face = document.getElementById('face');
+  var shell = document.getElementById('shell');
+  var eyes = document.getElementById('eyes');
+  var stage = document.getElementById('stage');
+  var reply = document.getElementById('reply');
+  var input = document.getElementById('msg');
+  var form = document.getElementById('f');
+  var go = document.getElementById('go');
+
+  var history = [];
+  var busy = false;
+  var unlocked = false;
+  var speakTimer = null;
+
+  function load(k) {
+    try { return localStorage.getItem(k) || ''; } catch (e) { return ''; }
+  }
+  function save(k, v) {
+    try { localStorage.setItem(k, v); } catch (e) {}
+  }
+  function setReply(t) {
+    reply.textContent = t;
+    reply.scrollTop = 0;
+  }
+  function setMood(m) {
+    face.className = m === 'idle' ? '' : m;
+  }
+  function done() {
+    busy = false;
+    go.disabled = false;
+    setMood('idle');
+  }
+
+  /* Parpadeo */
+  function blinkLater() {
+    setTimeout(function () {
+      eyes.className = 'blink';
+      setTimeout(function () { eyes.className = ''; }, 120);
+      blinkLater();
+    }, 2000 + Math.random() * 3000);
+  }
+  blinkLater();
+
+  /* Toque corto: rebote. Toque largo: configurar */
+  var pressTimer = null;
+  var longDone = false;
+  function bounce() {
+    shell.className = '';
+    void shell.offsetWidth;
+    shell.className = 'bounce';
+    setTimeout(function () { shell.className = ''; }, 600);
+  }
+  function configure() {
+    var url = window.prompt('Dirección del intermediario (Worker):', load('endpoint'));
+    if (url === null) { return; }
+    var key = window.prompt('Clave de acceso:', load('key'));
+    if (key === null) { return; }
+    save('endpoint', url.replace(/^\s+|\s+$/g, ''));
+    save('key', key.replace(/^\s+|\s+$/g, ''));
+    setReply('Listo. Escríbeme algo.');
+  }
+  function down() {
+    longDone = false;
+    pressTimer = setTimeout(function () { longDone = true; configure(); }, 800);
+  }
+  function up() {
+    clearTimeout(pressTimer);
+    if (!longDone) {
+      if (window.speechSynthesis && busy) { window.speechSynthesis.cancel(); }
+      bounce();
+    }
+  }
+  stage.addEventListener('touchstart', down);
+  stage.addEventListener('touchend', function (e) { e.preventDefault(); up(); });
+  stage.addEventListener('touchmove', function () { clearTimeout(pressTimer); longDone = true; });
+  stage.addEventListener('mousedown', down);
+  stage.addEventListener('mouseup', up);
+
+  /* Mientras dictas o escribes, Charm "escucha" */
+  input.addEventListener('focus', function () { if (!busy) { setMood('listening'); } });
+  input.addEventListener('blur', function () { if (!busy) { setMood('idle'); } });
+
+  /* Voz de salida */
+  function unlockSpeech() {
+    if (unlocked || !window.speechSynthesis) { return; }
+    var u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0;
+    window.speechSynthesis.speak(u);
+    unlocked = true;
+  }
+  function speak(text) {
+    if (!window.speechSynthesis) { done(); return; }
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = 'es-MX';
+    var voices = window.speechSynthesis.getVoices();
+    var i;
+    for (i = 0; i < voices.length; i++) {
+      if (voices[i].lang && voices[i].lang.toLowerCase().indexOf('es') === 0) { u.voice = voices[i]; break; }
+    }
+    var finished = false;
+    function end() {
+      if (finished) { return; }
+      finished = true;
+      clearTimeout(speakTimer);
+      done();
+    }
+    u.onend = end;
+    u.onerror = end;
+    speakTimer = setTimeout(end, text.length * 90 + 2500);
+    setMood('speaking');
+    window.speechSynthesis.speak(u);
+  }
+
+  /* Enviar */
+  function send() {
+    var t = input.value.replace(/^\s+|\s+$/g, '');
+    if (!t || busy) { return; }
+    unlockSpeech();
+    var url = load('endpoint');
+    if (url.indexOf('http') !== 0) {
+      setReply('Mantén pulsada mi cara para configurar mi cerebro.');
+      return;
+    }
+    busy = true;
+    go.disabled = true;
+    input.value = '';
+    input.blur();
+    setReply('Tú: ' + t);
+    setMood('thinking');
+
+    history.push({ role: 'user', content: t });
+    while (history.length > 12) { history.shift(); }
+    while (history.length && history[0].role !== 'user') { history.shift(); }
+
+    var headers = { 'Content-Type': 'application/json' };
+    var key = load('key');
+    if (key) { headers['x-charm-key'] = key; }
+
+    fetch(url, { method: 'POST', headers: headers, body: JSON.stringify({ messages: history }) })
+      .then(function (r) {
+        if (!r.ok) { throw new Error('error ' + r.status); }
+        return r.json();
+      })
+      .then(function (d) {
+        var text = d && d.reply;
+        if (!text) { throw new Error('respuesta vacía'); }
+        history.push({ role: 'assistant', content: text });
+        setReply(text);
+        speak(text);
+      })
+      .catch(function (e) {
+        history.pop();
+        setReply('No pude hablar con mi cerebro (' + e.message + '). Revisa el Wi-Fi y la configuración.');
+        done();
+      });
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    send();
+  });
+
+  setReply(load('endpoint') ? 'Hola. Escríbeme algo.' : 'Hola. Mantén pulsada mi cara para configurar mi cerebro.');
+})();
+</script>
+</body>
+</html>
